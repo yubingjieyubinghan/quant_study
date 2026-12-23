@@ -1,0 +1,1 @@
+{"steps":[{"tool":"load_credit_data","arguments":{"filename":"credit_risk.csv"},"reason":"读取信贷数据文件，获取后续计算所需的日收益率和净值序列。"},{"tool":"compute_annual_volatility","arguments":{"returns":"steps[0].daily_returns","trading_days":252},"reason":"基于加载数据中的日收益率计算年化波动率。"},{"tool":"compute_max_drawdown","arguments":{"prices":"steps[0].net_value"},"reason":"基于加载数据中的净值序列计算最大回撤。"}]}

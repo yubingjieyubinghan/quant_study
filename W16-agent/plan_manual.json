@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {
+      "tool": "load_credit_data",
+      "arguments": { "filename": "prices_daily.csv" },
+      "reason": "先读取价格数据作为后续计算输入"
+    },
+    {
+      "tool": "compute_annual_volatility",
+      "arguments": { "use_previous_result": true, "trading_days": 252 },
+      "reason": "用加载数据的日收益率序列计算年化波动率"
+    },
+    {
+      "tool": "compute_max_drawdown",
+      "arguments": { "use_previous_result": true },
+      "reason": "用加载数据的净值序列计算最大回撤"
+    }
+  ]
+}
