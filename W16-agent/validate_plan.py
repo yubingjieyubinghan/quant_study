@@ -1,36 +1,26 @@
 # validate_plan.py
 import json
 from pydantic import ValidationError
-from schemas import Plan, LoadDataArgs, VolatilityArgs, DrawdownArgs
+from schemas import Plan, CreditModelArgs, VolatilityArgs, DrawdownArgs
 
 
-# 工具名 -> 对应的参数模型类（显式匹配，解决 Union 报错啰嗦的问题）
 ARGS_SCHEMA_MAP = {
-    "load_credit_data": LoadDataArgs,
+    "run_credit_model": CreditModelArgs,
     "compute_annual_volatility": VolatilityArgs,
     "compute_max_drawdown": DrawdownArgs,
 }
 
-# 工具白名单（运行时防线，和 schemas.py 的 Literal 双保险）
 TOOL_WHITELIST = set(ARGS_SCHEMA_MAP.keys())
 
 
-def validate_single_action(step: dict, step_idx: int) -> list[str]:
-    """
-    校验单步行动，返回错误列表（空列表 = 合法）。
-    三层校验：白名单 -> 结构 -> 参数范围。
-    """
+def validate_single_action(step: dict, step_idx: int) -> list:
     errors = []
 
-    # 第一层：白名单校验（工具名必须认识）
     tool_name = step.get("tool")
     if tool_name not in TOOL_WHITELIST:
-        errors.append(
-            f"步骤 {step_idx}: 工具 '{tool_name}' 不在白名单 {TOOL_WHITELIST} 中，已拒绝"
-        )
-        return errors  # 工具都不认识，后面不用查了
+        errors.append(f"步骤 {step_idx}: 工具 '{tool_name}' 不在白名单 {TOOL_WHITELIST} 中，已拒绝")
+        return errors
 
-    # 第二层：结构 + 第三层：参数范围（用显式 Args 类校验）
     try:
         ARGS_SCHEMA_MAP[tool_name](**step.get("arguments", {}))
     except ValidationError as e:
@@ -38,7 +28,6 @@ def validate_single_action(step: dict, step_idx: int) -> list[str]:
             field = ".".join(str(x) for x in err["loc"])
             errors.append(f"步骤 {step_idx}: 参数 '{field}' {err['msg']}")
 
-    # reason 长度检查（Pydantic 已查，这里双保险）
     reason = step.get("reason", "")
     if len(reason) < 5:
         errors.append(f"步骤 {step_idx}: reason 太短（至少 5 字符），当前: '{reason}'")
@@ -47,13 +36,8 @@ def validate_single_action(step: dict, step_idx: int) -> list[str]:
 
 
 def validate_plan_file(filepath: str) -> dict:
-    """
-    校验一个 plan.json 文件。
-    返回 {"file": str, "valid": bool, "errors": list, "plan": Plan|None}
-    """
     result = {"file": filepath, "valid": False, "errors": [], "plan": None}
 
-    # 读取文件（文件本身不存在/不是 JSON = 安全失败）
     try:
         with open(filepath, "r", encoding="utf-8") as f:
             raw = json.load(f)
@@ -64,7 +48,6 @@ def validate_plan_file(filepath: str) -> dict:
         result["errors"].append(f"JSON 解析失败: {e}")
         return result
 
-    # 顶层结构必须是 {"steps": [...]}
     if not isinstance(raw, dict) or "steps" not in raw:
         result["errors"].append("顶层结构必须是含 'steps' 键的 JSON 对象")
         return result
@@ -77,7 +60,6 @@ def validate_plan_file(filepath: str) -> dict:
         result["errors"].append(f"步数 {len(steps)} 超过最大限制 5")
         return result
 
-    # 逐步校验（任何一步出错，整体拒绝）
     all_errors = []
     for i, step in enumerate(steps):
         if not isinstance(step, dict):
@@ -89,7 +71,6 @@ def validate_plan_file(filepath: str) -> dict:
         result["errors"] = all_errors
         return result
 
-    # 全部通过，用 Plan 模型做最终确认（规范化数据）
     try:
         plan = Plan(**raw)
         result["valid"] = True
@@ -101,7 +82,7 @@ def validate_plan_file(filepath: str) -> dict:
 
 
 def main():
-    files = ["plan_manual.json", "plan_model.json", "plan_injection.json"]
+    files = ["plan_manual.json", "plan_model.json", "plan_injection.json", "plan_capstone.json"]
 
     print("=" * 60)
     print("W16 Agent 计划校验报告")

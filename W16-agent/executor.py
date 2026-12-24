@@ -62,19 +62,10 @@ def execute_plan(plan_path, audit_path="audit.jsonl"):
                 func = TOOL_REGISTRY[step.tool]
                 raw_result = func(**args)
 
-                if step.tool == "load_credit_data":
-                    df = raw_result
-                    price_col = None
-                    for col in df.columns:
-                        if col.lower() in ["close", "price", "adj_close", "nav"]:
-                            price_col = col
-                            break
-                    if price_col is None:
-                        raise ValueError(f"找不到价格列，当前列名: {list(df.columns)}")
-                    context["last_prices"] = df[price_col].tolist()
-                    context["last_returns"] = df[price_col].pct_change().dropna().tolist()
-                    print(f"步骤 {i}: 加载数据 {df.shape[0]} 行 × {df.shape[1]} 列，价格列: {price_col}")
-                    record["result_summary"] = f"DataFrame {df.shape}, price_col={price_col}"
+                if step.tool == "run_credit_model":
+                    context["last_credit_metrics"] = raw_result
+                    print(f"步骤 {i}: Capstone 模型 CV ROC-AUC = {raw_result['cv_roc_mean']:.4f} ± {raw_result['cv_roc_std']:.4f}, PR-AUC = {raw_result['cv_pr_mean']:.4f} ± {raw_result['cv_pr_std']:.4f}")
+                    record["result_summary"] = f"roc_auc={raw_result['cv_roc_mean']:.4f}, pr_auc={raw_result['cv_pr_mean']:.4f}"
 
                 elif step.tool == "compute_annual_volatility":
                     context["last_volatility"] = raw_result
@@ -98,4 +89,4 @@ def execute_plan(plan_path, audit_path="audit.jsonl"):
 
 
 if __name__ == "__main__":
-    execute_plan("plan_manual.json")
+    execute_plan("plan_capstone.json")

@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {
+      "tool": "run_credit_model",
+      "arguments": { "filename": "credit_risk.csv" },
+      "reason": "运行 Capstone 信用评分模型，获取 5 折交叉验证的 ROC-AUC 和 PR-AUC 指标"
+    }
+  ]
+}
